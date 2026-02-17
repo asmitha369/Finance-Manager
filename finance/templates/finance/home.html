@@ -1,0 +1,14 @@
+{% extends "finance/base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="row min-vh-75 align-items-center">
+    <div class="col-lg-6">
+        <h1 class="display-4 mb-4">Take Control of Your Finances</h1>
+        <p class="lead mb-4">Track income, manage expenses, and achieve your financial goals.</p>
+        {% if not user.is_authenticated %}
+            <a href="{% url 'register' %}" class="btn btn-primary btn-lg me-3">Get Started</a>
+            <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg">Login</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

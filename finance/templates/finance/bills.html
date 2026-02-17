@@ -1,0 +1,248 @@
+{% extends "finance/base.html" %}
+{% block title %}Bill Reminders{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1><i class="fas fa-bell me-2" style="background:linear-gradient(135deg,#6C63FF,#FF6584);-webkit-background-clip:text;-webkit-text-fill-color:transparent;"></i>Bill Reminders</h1>
+        <p class="text-muted mb-0" style="font-size:0.9rem;">Track and manage your upcoming bills</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addBillModal">
+        <i class="fas fa-plus me-2"></i>Add Bill
+    </button>
+</div>
+
+    <!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card" style="background:linear-gradient(135deg,#FF6584,#E11D48);">
+            <h5><i class="fas fa-exclamation-circle me-2"></i>Overdue</h5>
+            <h3>{{ overdue_count }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card" style="background:linear-gradient(135deg,#FBBF24,#D97706);">
+            <h5><i class="fas fa-clock me-2"></i>Due Soon</h5>
+            <h3>{{ soon_count }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card" style="background:linear-gradient(135deg,#2DD4BF,#0D9488);">
+            <h5><i class="fas fa-check-circle me-2"></i>Paid</h5>
+            <h3>{{ paid_count }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card stat-card balance">
+            <h5><i class="fas fa-list me-2"></i>Total Bills</h5>
+            <h3>{{ bills|length }}</h3>
+        </div>
+    </div>
+</div>
+    
+
+
+<!-- Bills List -->
+<div class="card">
+    <div class="card-header" style="background:linear-gradient(135deg,#1E1B4B,#2D2A6E);color:white;">
+        <i class="fas fa-list me-2"></i>All Bills
+    </div>
+    <div class="card-body p-0">
+        {% if bills %}
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Bill Name</th>
+                        <th>Category</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in bills %}
+                    <tr>
+                        <td>
+                            <div style="font-weight:600;">{{ bill.name }}</div>
+                            {% if bill.recurring %}<small class="text-muted"><i class="fas fa-redo me-1"></i>Recurring</small>{% endif %}
+                        </td>
+                        <td><i class="fas fa-tag me-1" style="color:#6C63FF;"></i>{{ bill.category }}</td>
+                        <td style="font-weight:700;color:#E11D48;">${{ bill.amount }}</td>
+                        <td>{{ bill.due_date|date:"M d, Y" }}
+                            <br><small class="text-muted">
+                                {% if bill.days_left < 0 %}{{ bill.days_left|stringformat:"d" }} days ago
+                                {% elif bill.days_left == 0 %}Today!
+                                {% else %}{{ bill.days_left }} days left{% endif %}
+                            </small>
+                        </td>
+                        <td>
+                            {% if bill.status == 'paid' %}
+                                <span class="badge bg-success">✅ Paid</span>
+                            {% elif bill.status == 'overdue' %}
+                                <span class="badge bg-danger">⚠️ Overdue</span>
+                            {% elif bill.status == 'urgent' %}
+                                <span class="badge" style="background:#FBBF24;color:#000;">🔥 Urgent</span>
+                            {% elif bill.status == 'soon' %}
+                                <span class="badge" style="background:#F97316;color:#fff;">⏰ Soon</span>
+                            {% else %}
+                                <span class="badge bg-primary">📅 Upcoming</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not bill.is_paid %}
+                                <a href="{% url 'mark_bill_paid' bill.id %}" class="btn btn-success btn-sm me-1" onclick="playAlertSound('success')">
+    <i class="fas fa-check"></i> Paid
+</a>
+                            {% endif %}
+                            <a href="{% url 'delete_bill' bill.id %}" class="btn btn-danger btn-sm" onclick="return confirm('Delete this bill?')">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-bell-slash" style="font-size:2.5rem;color:#D1D5DB;"></i>
+                <p class="text-muted mt-3">No bills added yet.<br>Add your first bill to get started!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Add Bill Modal -->
+<div class="modal fade" id="addBillModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-white"><i class="fas fa-bell me-2"></i>Add Bill Reminder</h5>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label>Bill Name</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Netflix, Electricity" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Amount ($)</label>
+                        <input type="number" step="0.01" name="amount" class="form-control" placeholder="0.00" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Due Date</label>
+                        <input type="date" name="due_date" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Category</label>
+                        <select name="category" class="form-control" required>
+                            <option value="Utilities">💡 Utilities</option>
+                            <option value="Rent">🏠 Rent</option>
+                            <option value="Subscriptions">📱 Subscriptions</option>
+                            <option value="Insurance">🛡️ Insurance</option>
+                            <option value="Internet">🌐 Internet</option>
+                            <option value="Phone">📞 Phone</option>
+                            <option value="Other">📦 Other</option>
+                        </select>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="recurring" class="form-check-input" id="recurring">
+                        <label class="form-check-label" for="recurring">Recurring monthly bill</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Bill</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+function playAlertSound(type) {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume().then(() => {
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        if (type === 'overdue') {
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+        } else if (type === 'budget') {
+            oscillator.type = 'sawtooth';
+            oscillator.frequency.setValueAtTime(300, audioCtx.currentTime);
+        } else if (type === 'success') {
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(660, audioCtx.currentTime);
+        }
+
+        gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+        oscillator.start(audioCtx.currentTime);
+        oscillator.stop(audioCtx.currentTime + 0.8);
+    });
+}document.addEventListener('DOMContentLoaded', function() {
+    const badges = document.querySelectorAll('.badge');
+    let overdueCount = 0;
+    let soonCount = 0;
+
+    badges.forEach(badge => {
+        if (badge.textContent.includes('Overdue')) overdueCount++;
+        if (badge.textContent.includes('Urgent') || badge.textContent.includes('Soon')) soonCount++;
+    });
+
+    if (overdueCount > 0) {
+        showAlert(
+            `⚠️ ${overdueCount} Overdue Bill(s)!`,
+            'You have bills that are past due!',
+            'linear-gradient(135deg, #FF6584, #E11D48)',
+            'overdue'
+        );
+    }
+
+    if (soonCount > 0) {
+        setTimeout(() => {
+            showAlert(
+                `⏰ ${soonCount} Bill(s) Due Soon!`,
+                'Some bills are due within 7 days!',
+                'linear-gradient(135deg, #FBBF24, #D97706)',
+                'budget'
+            );
+        }, 1000);
+    }
+});
+
+function showAlert(title, subtitle, background, soundType) {
+    const alertDiv = document.createElement('div');
+    alertDiv.style.cssText = `
+        position: fixed; top: 80px; right: 20px; z-index: 9999;
+        background: ${background};
+        color: white; padding: 16px 20px; border-radius: 14px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        font-family: Poppins, sans-serif; font-size: 0.9rem;
+        display: flex; align-items: center; gap: 12px;
+        max-width: 320px;
+    `;
+    alertDiv.innerHTML = `
+        <i class="fas fa-exclamation-circle" style="font-size:1.5rem;"></i>
+        <div>
+            <div style="font-weight:700;">${title}</div>
+            <div style="font-size:0.8rem;opacity:0.9;">${subtitle}</div>
+        </div>
+        <button onclick="playAlertSound('${soundType}')" style="background:rgba(255,255,255,0.2);border:none;color:white;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:0.8rem;">
+            🔊
+        </button>
+        <button onclick="this.parentElement.remove()" style="background:none;border:none;color:white;font-size:1.2rem;cursor:pointer;">×</button>
+    `;
+    document.body.appendChild(alertDiv);
+    setTimeout(() => alertDiv.remove(), 10000);
+}
+
+   
+</script>
+
+{% endblock %}
+

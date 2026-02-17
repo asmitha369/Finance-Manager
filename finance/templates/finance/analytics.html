@@ -1,0 +1,139 @@
+{% extends "finance/base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1><i class="fas fa-chart-bar me-2" style="background:linear-gradient(135deg,#6C63FF,#FF6584);-webkit-background-clip:text;-webkit-text-fill-color:transparent;"></i>Analytics</h1>
+        <p class="text-muted mb-0" style="font-size:0.9rem;">Visual overview of your finances</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card">
+            <div class="card-header" style="background:linear-gradient(135deg,#1E1B4B,#2D2A6E);color:white;">
+                <i class="fas fa-chart-line me-2"></i>Income vs Expenses (Last 6 Months)
+            </div>
+            <div class="card-body">
+                <canvas id="monthlyChart" height="120"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header" style="background:linear-gradient(135deg,#2DD4BF,#0D9488);color:white;">
+                <i class="fas fa-chart-pie me-2"></i>Spending by Category
+            </div>
+            <div class="card-body">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header" style="background:linear-gradient(135deg,#FF6584,#E11D48);color:white;">
+        <i class="fas fa-list me-2"></i>Category Breakdown This Month
+    </div>
+    <div class="card-body p-0">
+        {% if categories %}
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Amount Spent</th>
+                        <th>Share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cat in categories %}
+                    <tr>
+                        <td><i class="fas fa-tag me-2" style="color:#6C63FF;"></i>{{ cat.category }}</td>
+                        <td class="text-danger">${{ cat.total|floatformat:2 }}</td>
+                        <td style="width:40%;">
+                            <div class="progress">
+                                <div class="progress-bar bg-danger" style="width:{{ cat.percentage }}%"></div>
+                            </div>
+                            <small class="text-muted">{{ cat.percentage }}%</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-chart-pie" style="font-size:2.5rem;color:#D1D5DB;"></i>
+                <p class="text-muted mt-3">No expense data yet this month.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const monthlyData = {{ monthly_data|safe }};
+    const categories = {{ categories|safe }};
+
+    const ctx1 = document.getElementById('monthlyChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'line',
+        data: {
+            labels: monthlyData.map(d => d.month),
+            datasets: [
+                {
+                    label: 'Income',
+                    data: monthlyData.map(d => d.income),
+                    borderColor: '#2DD4BF',
+                    backgroundColor: 'rgba(45,212,191,0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#2DD4BF',
+                    pointRadius: 5,
+                },
+                {
+                    label: 'Expenses',
+                    data: monthlyData.map(d => d.expense),
+                    borderColor: '#FF6584',
+                    backgroundColor: 'rgba(255,101,132,0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#FF6584',
+                    pointRadius: 5,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+
+    const ctx2 = document.getElementById('categoryChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: categories.map(c => c.category),
+            datasets: [{
+                data: categories.map(c => c.total),
+                backgroundColor: ['#6C63FF','#FF6584','#2DD4BF','#FBBF24','#F87171','#34D399','#60A5FA','#A78BFA'],
+                borderWidth: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { padding: 15, font: { size: 11 } } }
+            },
+            cutout: '65%',
+        }
+    });
+</script>
+{% endblock %}
